@@ -140,6 +140,9 @@ class NEORV32(CPU):
                     "numa+debug"     : 4,
                 }[self.variant],
                 p_DEBUG = "debug" in self.variant,
+                #p_BOOT_ADDR_CUSTOM = 0x00000000,
+                #p_BOOT_ADDR_CUSTOM = Constant(0x00100000, 32),
+                p_BOOT_ADDR_CUSTOM = "{:032b}".format(self.reset_address),
             )
 
             # TODO
