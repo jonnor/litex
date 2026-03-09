@@ -97,10 +97,10 @@ class NEORV32(CPU):
         self.periph_buses = [wishbone.Interface(data_width=32, address_width=32, addressing="byte") for _ in range(self.cpu_count)] # Peripheral buses (Connected to main SoC's bus).
         self.memory_buses = []      # Memory buses (Connected directly to LiteDRAM).
 
-        # # #
+        self.reset_address = 0x0000_0000
 
         # CPU Instance.
-        self.cores = []
+        self.cpu_core_params = []
         for i in range(self.cpu_count):
             cpu_params = dict(
                 # Clk/Rst.
@@ -140,23 +140,16 @@ class NEORV32(CPU):
                     "numa+debug"     : 4,
                 }[self.variant],
                 p_DEBUG = "debug" in self.variant,
+                #p_BOOT_ADDR_CUSTOM = 0x00000000,
+                #p_BOOT_ADDR_CUSTOM = Constant(0x00100000, 32),
+                p_BOOT_ADDR_CUSTOM = "{:032b}".format(self.reset_address),
             )
 
-            # TODO
             if "debug" in variant:
                 self.add_debug(cpu_params)
 
-            vhd2v_converter = VHD2VConverter(self.platform,
-                top_entity    = f"neorv32_litex_core_complex",
-                build_dir     = os.path.abspath(os.path.dirname(__file__)),
-                work_package  = "neorv32",
-                force_convert = True,
-                add_instance  = True,
-                params = cpu_params
-            )
-            self.add_sources(vhd2v_converter)
+            self.cpu_core_params.append(cpu_params)
 
-            setattr(self, f"vhd2v_converter_{i}", vhd2v_converter)
 
     # Memory Mapping.
     @property
@@ -171,7 +164,8 @@ class NEORV32(CPU):
 
     def set_reset_address(self, reset_address):
         self.reset_address = reset_address
-        assert reset_address == 0x0000_0000
+        for cpu_params in self.cpu_core_params:
+            cpu_params['p_BOOT_ADDR_CUSTOM'] = "{:032b}".format(self.reset_address)
 
     def add_debug(self, cpu_params):
         if not hasattr(self, "i_jtag_tck"):
@@ -267,3 +261,17 @@ class NEORV32(CPU):
 
     def do_finalize(self):
         assert hasattr(self, "reset_address")
+
+        for i, cpu_params in enumerate(self.cpu_core_params):
+
+            vhd2v_converter = VHD2VConverter(self.platform,
+                top_entity    = f"neorv32_litex_core_complex",
+                build_dir     = os.path.abspath(os.path.dirname(__file__)),
+                work_package  = "neorv32",
+                force_convert = True,
+                add_instance  = True,
+                params = cpu_params
+            )
+            self.add_sources(vhd2v_converter)
+            setattr(self, f"vhd2v_converter_{i}", vhd2v_converter)
+
